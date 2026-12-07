@@ -27,10 +27,12 @@
   <button class="icon-btn" data-act="sidebar" data-icon="sidebar" title="Show / hide the sidebar  ( [ )" aria-label="Toggle sidebar"></button>
   <div class="brand" data-act="home" title="Back to the start page"><span class="logo">M<b>&darr;</b></span><span class="brand-name">Super Markdown</span></div>
   <div class="doc-title" id="doc-title"></div>
+  <span id="dirty-chip" class="chip dirty" hidden title="Press Ctrl+S to save">Not saved</span>
   <span id="live-chip" class="chip live" hidden title="This file reloads by itself when it changes on disk">Live</span>
   <div class="spacer"></div>
   <span id="stats" class="stats"></span>
   <button class="icon-btn" data-act="open-file" data-icon="open" title="Open a file  (Ctrl+O)" aria-label="Open file"></button>
+  <button class="icon-btn needs-doc needs-md" data-act="edit" data-icon="pencil" title="Edit  (E)" aria-label="Edit"></button>
   <button class="icon-btn needs-doc" data-act="search" data-icon="search" title="Search this document  (Ctrl+F)" aria-label="Search"></button>
   <button class="icon-btn" data-act="settings" data-icon="sliders" title="Reading options and themes" aria-label="Reading options"></button>
   <button class="icon-btn" data-act="menu" data-icon="more" title="More" aria-label="More actions" aria-haspopup="menu"></button>
@@ -40,6 +42,7 @@
   <button data-act="open-file" data-icon="open">Open file&hellip;<kbd>Ctrl O</kbd></button>
   <button data-act="open-folder" data-icon="folder">Open folder&hellip;</button>
   <button data-act="link" data-icon="link">Open web link&hellip;<kbd>L</kbd></button>
+  <button data-act="new-doc" data-icon="fileplus">New document</button>
   <button data-act="paste" data-icon="clipboard">Paste Markdown&hellip;</button>
   <hr>
   <button class="needs-doc" data-act="reload" data-icon="reload">Reload from disk</button>
@@ -51,7 +54,7 @@
   <button class="needs-doc" data-act="close" data-icon="x">Close this document</button>
   <hr>
   <button data-act="sample" data-icon="book">Open the sample document</button>
-  <button class="win-only" data-act="install" data-icon="download">Get the Windows installer</button>
+  <button class="win-only" data-act="install" data-icon="download">Get the Windows app (.exe)</button>
   <button data-act="help" data-icon="help">Keyboard shortcuts<kbd>?</kbd></button>
 </div>
 
@@ -110,6 +113,74 @@
   <article id="doc" class="md" hidden></article>
   <pre id="source" hidden></pre>
 </main>
+
+<section id="editor" hidden aria-label="Markdown editor">
+  <div id="ed-bar" role="toolbar" aria-label="Formatting">
+    <button data-ed="undo" data-icon="undo" title="Undo  (Ctrl+Z)" aria-label="Undo"></button>
+    <button data-ed="redo" data-icon="redo" title="Redo  (Ctrl+Y)" aria-label="Redo"></button>
+    <span class="ed-sep"></span>
+    <button class="ed-text" data-drop="ed-menu-style" title="Text style">Style &#9662;</button>
+    <button class="ed-glyph" data-ed="bold" title="Bold  (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+    <button class="ed-glyph" data-ed="italic" title="Italic  (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+    <button class="ed-glyph" data-ed="strike" title="Strikethrough  (Ctrl+Shift+X)" aria-label="Strikethrough"><s>S</s></button>
+    <button class="ed-mark" data-ed="mark" data-icon="highlighter" title="Highlight  (Ctrl+Shift+H)" aria-label="Highlight"></button>
+    <button data-ed="code" data-icon="code" title="Code  (Ctrl+E)" aria-label="Code"></button>
+    <span class="ed-sep"></span>
+    <button data-ed="link" data-icon="link" title="Link  (Ctrl+K)" aria-label="Link"></button>
+    <button data-ed="image" data-icon="image" title="Picture" aria-label="Picture"></button>
+    <span class="ed-sep"></span>
+    <button data-ed="ul" data-icon="list" title="Bullet list" aria-label="Bullet list"></button>
+    <button data-ed="ol" data-icon="olist" title="Numbered list" aria-label="Numbered list"></button>
+    <button data-ed="task" data-icon="tasks" title="Tick list" aria-label="Tick list"></button>
+    <button data-ed="quote" data-icon="quote" title="Quote" aria-label="Quote"></button>
+    <span class="ed-sep"></span>
+    <button class="ed-text" data-drop="ed-menu-callout" title="Callout box">Callout &#9662;</button>
+    <button class="ed-text" data-drop="ed-menu-insert" title="Insert something">Insert &#9662;</button>
+    <span class="ed-grow"></span>
+    <button class="ed-text ed-narrow" data-act="ed-preview" data-icon="eye" title="Show the formatted page">Preview</button>
+    <button class="ed-text ed-save" data-act="save" data-icon="save" title="Save  (Ctrl+S)">Save</button>
+    <button class="ed-text" data-act="edit" title="Stop editing  (Esc)">Done</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-style" hidden>
+    <button data-ed="p">Normal text</button>
+    <button data-ed="h1" class="m-h1">Heading 1</button>
+    <button data-ed="h2" class="m-h2">Heading 2</button>
+    <button data-ed="h3" class="m-h3">Heading 3</button>
+    <button data-ed="h4" class="m-h4">Heading 4</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-callout" hidden>
+    <button data-ed="callout:note"><i class="dot note"></i>Note</button>
+    <button data-ed="callout:tip"><i class="dot tip"></i>Tip</button>
+    <button data-ed="callout:important"><i class="dot important"></i>Important</button>
+    <button data-ed="callout:warning"><i class="dot warning"></i>Warning</button>
+    <button data-ed="callout:caution"><i class="dot caution"></i>Caution</button>
+    <button data-ed="fold"><i class="dot"></i>Folded (click to open)</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-insert" hidden>
+    <button data-ed="table">Table</button>
+    <button data-drop-sub="ed-menu-code">Code block &#9656;</button>
+    <div class="ed-sub">Diagram</div>
+    <button data-ed="diagram:flowchart">Flowchart</button>
+    <button data-ed="diagram:sequence">Sequence (who talks to whom)</button>
+    <button data-ed="diagram:pie">Pie chart</button>
+    <button data-ed="diagram:gantt">Timeline (Gantt)</button>
+    <button data-ed="diagram:mindmap">Mind map</button>
+    <div class="ed-sub">More</div>
+    <button data-ed="mathInline">Math in a sentence</button>
+    <button data-ed="mathBlock">Math on its own line</button>
+    <button data-ed="footnote">Footnote</button>
+    <button data-ed="details">Show/hide section</button>
+    <button data-ed="hr">Divider line</button>
+    <button data-ed="frontmatter">Document info (front matter)</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-code" hidden></div>
+  <div id="ed-scroll">
+    <div class="ed-inner">
+      <pre id="ed-hl" aria-hidden="true"></pre>
+      <textarea id="ed-text" spellcheck="true" autocomplete="off" autocapitalize="off" aria-label="Markdown text"></textarea>
+    </div>
+  </div>
+</section>
 
 <div id="settings" class="panel pop" hidden role="dialog" aria-label="Reading options">
   <div class="panel-head"><h2>Reading options</h2><button class="icon-btn small" data-act="settings" data-icon="x" aria-label="Close"></button></div>
@@ -185,6 +256,10 @@
     <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous heading</td></tr>
     <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Previous / next open document</td></tr>
     <tr><td><kbd>V</kbd></td><td>Show the Markdown source</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Edit the document</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Save</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd> / <kbd>I</kbd> / <kbd>K</kbd></td><td>Bold / italic / link (while editing)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd></td><td>Highlight (while editing)</td></tr>
     <tr><td><kbd>Ctrl</kbd> <kbd>V</kbd></td><td>Paste Markdown to read it</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Close whatever is open</td></tr>
   </table>

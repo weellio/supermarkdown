@@ -9,7 +9,10 @@ Writes:
 Vendor libraries come from vendor-src/node_modules (run `npm install` in vendor-src first).
 """
 import base64
+import gzip
 import json
+import os
+import subprocess
 import re
 import sys
 import zipfile
@@ -18,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 NM = ROOT / "vendor-src" / "node_modules"
-VERSION = "1.2"
+VERSION = "1.3"
 SENTINEL = ""
 
 VENDOR = [
@@ -94,7 +97,7 @@ def katex_css() -> str:
 def build(full: bool) -> str:
     tpl = read(SRC / "template.html")
     css = read(SRC / "app.css").replace("/*@FONTS@*/", font_css())
-    app = read(SRC / "app.js").replace("{{BUILD}}", "full" if full else "lite")
+    app = read(SRC / "app.js").replace("{{BUILD}}", "full" if full else "lite").replace("/*@EDITOR@*/", read(SRC / "editor.js"))
     vendor = "\n".join(f"<script>\n{inline_script_safe(read(p))}\n</script>" for p in VENDOR)
 
     lazy, credits, helptext = "", "", ""
@@ -137,6 +140,7 @@ def main():
         print(f"{name}: {out.stat().st_size / 1024 / 1024:.2f} MB")
     print("bundled:", ", ".join(f"{k} {v}" for k, v in versions.items()))
     build_windows_zip()
+    build_exe()
 
 
 def build_windows_zip():
@@ -159,6 +163,31 @@ def build_windows_zip():
         z.write(win / "supermarkdown.ico", top + "files/supermarkdown.ico")
         z.write(ROOT / "SuperMarkdown.html", top + "files/SuperMarkdown.html")
         z.write(SRC / "sample.md", top + "files/Welcome.md")
+    print(f"{out.name}: {out.stat().st_size / 1024 / 1024:.2f} MB")
+
+
+
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+
+
+def build_exe():
+    """dist/SuperMarkdown.exe: portable, runs on the .NET Framework 4.8 built into Windows 10/11."""
+    if not CSC.exists():
+        print("SuperMarkdown.exe: skipped (no Windows C# compiler here)")
+        return
+    win, dist = ROOT / "windows", ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    (dist / "app.html.gz").write_bytes(gzip.compress((ROOT / "SuperMarkdown.html").read_bytes(), 9))
+    src = dist / "SuperMarkdown.cs"
+    src.write_text(read(win / "SuperMarkdown.cs").replace("{{VERSION}}", VERSION), encoding="utf-8")
+    out = dist / "SuperMarkdown.exe"
+    cmd = [str(CSC), "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu",
+           f"/out:{out}", f"/win32icon:{win / 'supermarkdown.ico'}", f"/win32manifest:{win / 'app.manifest'}",
+           f"/resource:{dist / 'app.html.gz'},app.html.gz",
+           "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", str(src)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("csc failed:\n" + r.stdout + r.stderr)
     print(f"{out.name}: {out.stat().st_size / 1024 / 1024:.2f} MB")
 
 

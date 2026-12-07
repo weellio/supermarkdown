@@ -58,9 +58,108 @@ def site(route):
         route.fulfill(status=404, headers=cors, body="nope")
 
 
+
+def select(page, text, nth=0):
+    """Select the nth occurrence of text in the editor."""
+    page.evaluate("""([t, n]) => { const ta = document.querySelector('#ed-text'); let i = -1;
+        for (let k = 0; k <= n; k++) i = ta.value.indexOf(t, i + 1);
+        ta.focus(); ta.setSelectionRange(i, i + t.length); }""", [text, nth])
+
+
+def editor_checks(page, full, shots):
+    page.click("#welcome [data-act=sample]") if page.is_visible("#welcome") else None
+    page.keyboard.press("Escape")
+    page.click("[data-act=menu]")
+    page.click("#menu [data-act=sample]")
+    page.wait_for_timeout(300)
+    page.keyboard.press("e")
+    check("E opens the editor beside the page", page.is_visible("#editor") and page.evaluate(
+        "document.querySelector('#ed-text').value === document.querySelector('#source').textContent"))
+    check("colour layer matches the text exactly", page.evaluate(
+        "(() => { const t = document.querySelector('#ed-text'), h = document.querySelector('#ed-hl'); return h.textContent === t.value + '\\n\\u200b' && Math.abs(h.offsetHeight - t.offsetHeight) < 2; })()"))
+
+    preview = lambda js: page.evaluate(js)
+    select(page, "everything Super Markdown can display")
+    page.click("#ed-bar [data-ed=bold]")
+    check("Bold wraps the selection and the page shows it",
+          "**everything Super Markdown can display**" in page.input_value("#ed-text")
+          and poll(page, "[...document.querySelectorAll('#doc strong')].some(s => s.textContent === 'everything Super Markdown can display')"))
+    check("not-saved marker shows", page.is_visible("#dirty-chip"))
+    page.click("#ed-bar [data-ed=bold]")
+    check("Bold again removes it", "**everything" not in page.input_value("#ed-text"))
+    page.keyboard.press("Control+z")
+    check("Ctrl+Z undoes a toolbar change", "**everything Super Markdown can display**" in page.input_value("#ed-text"))
+
+    select(page, "Plain paragraphs read at a comfortable width")
+    page.keyboard.press("Control+Shift+H")
+    check("Highlight (Ctrl+Shift+H)", "==Plain paragraphs read at a comfortable width==" in page.input_value("#ed-text"))
+
+    select(page, "Plain paragraphs")
+    page.click("#ed-bar [data-drop=ed-menu-style]")
+    page.click("#ed-menu-style [data-ed=h3]")
+    check("Style menu turns a line into a heading", "\n### ==Plain paragraphs" in page.input_value("#ed-text"))
+
+    n = preview("document.querySelectorAll('#doc .callout.warning').length")
+    select(page, "That's it. Drop your own file to get started.")
+    page.click("#ed-bar [data-drop=ed-menu-callout]")
+    page.click("#ed-menu-callout [data-ed='callout:warning']")
+    check("Callout menu wraps the selection in a warning box", "> [!WARNING]\n> That's it." in page.input_value("#ed-text")
+          and poll(page, f"document.querySelectorAll('#doc .callout.warning').length === {n + 1}"))
+
+    tables = preview("document.querySelectorAll('#doc .table-wrap').length")
+    page.evaluate("() => { const t = document.querySelector('#ed-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }")
+    page.click("#ed-bar [data-drop=ed-menu-insert]")
+    page.click("#ed-menu-insert [data-ed=table]")
+    check("Insert > Table", poll(page, f"document.querySelectorAll('#doc .table-wrap').length === {tables + 1}"))
+
+    page.evaluate("() => { const t = document.querySelector('#ed-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }")
+    page.click("#ed-bar [data-drop=ed-menu-insert]")
+    page.click("#ed-menu-insert [data-drop-sub=ed-menu-code]")
+    page.click("#ed-menu-code [data-ed='codeblock:python']")
+    check("Insert > Code block > python", "```python\ncode goes here\n```" in page.input_value("#ed-text"), page.input_value("#ed-text")[-160:])
+
+    if full:
+        svgs = preview("document.querySelectorAll('#doc .mermaid-block svg').length")
+        page.evaluate("() => { const t = document.querySelector('#ed-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }")
+        page.click("#ed-bar [data-drop=ed-menu-insert]")
+        page.click("#ed-menu-insert [data-ed='diagram:pie']")
+        ok = False
+        for _ in range(40):
+            page.wait_for_timeout(250)
+            if preview("document.querySelectorAll('#doc .mermaid-block svg').length") == svgs + 1:
+                ok = True
+                break
+        check("Insert > Diagram draws in the preview", ok)
+
+    page.evaluate("() => { const t = document.querySelector('#ed-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }")
+    page.keyboard.press("Enter")
+    page.keyboard.type("- first")
+    page.keyboard.press("Enter")
+    page.keyboard.type("second")
+    check("Enter carries a list on", page.input_value("#ed-text").endswith("- first\n- second"))
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    check("Enter on an empty item ends the list", page.input_value("#ed-text").endswith("- second\n"))
+    check("typing at the end keeps the cursor in view", page.evaluate(
+        "(() => { const sc = document.querySelector('#ed-scroll'); return sc.scrollTop > 0; })()"))
+    page.screenshot(path=str(shots / "editor.png"))
+
+    page.evaluate("() => { window.showSaveFilePicker = undefined; }")   # no picker in a test: falls back to Downloads
+    with page.expect_download() as dl:
+        page.keyboard.press("Control+s")
+    check("Ctrl+S saves (download fallback)", dl.value.suggested_filename.endswith(".md") and not page.is_visible("#dirty-chip"))
+    page.keyboard.press("Escape")
+    check("Esc closes the editor; edits stay", not page.is_visible("#editor") and preview("document.querySelectorAll('#doc .callout.warning').length") == n + 1)
+
+    page.click("[data-act=menu]")
+    page.click("#menu [data-act=new-doc]")
+    check("New document opens in the editor", page.is_visible("#editor") and page.input_value("#ed-text") == "# Untitled\n\n")
+    page.keyboard.press("Escape")
+
+
 def run(browser, build):
     print(build)
-    ctx = browser.new_context(viewport={"width": 1600, "height": 950}, offline=False)
+    ctx = browser.new_context(viewport={"width": 1600, "height": 950}, offline=False, accept_downloads=True)
     ctx.route("https://example.test/**", site)
     ctx.route(lambda url: "example.test" not in url and url.startswith("http"), lambda r: r.abort())  # nothing else leaves
     page = ctx.new_page()
@@ -119,6 +218,8 @@ def run(browser, build):
     page.wait_for_timeout(200)
     check("formatted paste keeps structure, drops styles", page.evaluate("document.querySelector('#doc h1')?.textContent === 'Pasted Title' && !document.querySelector('#doc [style]') && !window.__pwned"))
 
+    print("  editor")
+    editor_checks(page, full, Path(__file__).resolve().parent.parent / "dist")
     check("no page errors", not errors, errors[:3])
     ctx.close()
 

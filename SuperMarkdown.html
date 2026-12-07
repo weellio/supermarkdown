@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Super Markdown 1.2 (full build) - a single-file, offline Markdown reader.
+  Super Markdown 1.3 (full build) - a single-file, offline Markdown reader.
   Drop a .md file (or a whole folder) onto this page. Nothing is uploaded; nothing is installed.
 
   Bundled third-party software (all inlined below, unmodified apart from HTML-safe escaping):
@@ -425,6 +425,61 @@ html.numbers .md h2:not(.sr-only)::before { content: counter(n2) ". "; color: va
 html.numbers .md h3::before { content: counter(n2) "." counter(n3) " "; color: var(--accent); }
 html.numbers .md h4::before { content: counter(n2) "." counter(n3) "." counter(n4) " "; color: var(--accent); }
 
+/* ============ editor ============ */
+html.editing { --side-now: 50vw; }
+html.editing main { margin-left: 50vw !important; padding-left: 24px; padding-right: 24px; }
+#editor { position: fixed; top: var(--topbar); left: 0; bottom: 0; width: 50vw; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+#ed-bar { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); overflow-x: auto; scrollbar-width: thin; flex: none; }
+#ed-bar button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: 7px; background: none; color: var(--text); cursor: pointer; white-space: nowrap; font: 600 13px var(--font-ui); flex: none; }
+#ed-bar button:hover, #ed-bar button.on { background: var(--surface-2); }
+#ed-bar .ed-glyph { font: 700 16px/1 Georgia, serif; }
+#ed-bar .ed-mark .i { color: #b7791f; }
+#ed-bar .ed-save { color: var(--accent); }
+#ed-bar .i { width: 17px; height: 17px; }
+.ed-sep { width: 1px; height: 22px; margin: 0 4px; background: var(--border); flex: none; }
+.ed-grow { flex: 1; min-width: 8px; }
+.ed-narrow { display: none !important; }
+.ed-menu { position: fixed; z-index: 70; min-width: 220px; max-height: 70vh; overflow: auto; padding: 6px; }
+.ed-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; cursor: pointer; text-align: left; font: 14px var(--font-ui); color: var(--text); }
+.ed-menu button:hover { background: var(--surface-2); }
+.ed-menu .m-h1 { font-size: 20px; font-weight: 700; } .ed-menu .m-h2 { font-size: 17px; font-weight: 700; }
+.ed-menu .m-h3 { font-size: 15px; font-weight: 700; } .ed-menu .m-h4 { font-weight: 700; }
+.ed-sub { padding: 8px 10px 2px; font: 700 11px var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 3px; background: var(--muted); flex: none; }
+.dot.note { background: var(--c-note); } .dot.tip { background: var(--c-tip); } .dot.important { background: var(--c-important); }
+.dot.warning { background: var(--c-warning); } .dot.caution { background: var(--c-caution); }
+#ed-scroll { flex: 1; min-height: 0; overflow: auto; }
+.ed-inner { position: relative; min-height: 100%; }
+/* the coloured layer and the textarea must lay text out identically */
+#ed-hl, #ed-text { margin: 0; padding: 18px 22px 40vh; border: 0; font: 15px/1.65 var(--font-mono); letter-spacing: 0; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
+#ed-hl { color: var(--text); pointer-events: none; min-height: 100%; }
+#ed-text { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--text); outline: none; }
+#ed-text::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }
+html.ed-plain #ed-text { color: var(--text); }
+html.ed-plain #ed-hl { visibility: hidden; }
+.t-h { color: var(--accent); font-weight: 700; }
+.t-b { font-weight: 700; color: var(--text-strong); }
+.t-i { font-style: italic; }
+.t-s { color: var(--muted); text-decoration: line-through; }
+.t-m { background: var(--mark); color: var(--mark-text); border-radius: 2px; }
+.t-code, .t-fence { color: var(--hl-str); }
+.t-fence { background: color-mix(in srgb, var(--code-bg) 70%, transparent); }
+.t-a { color: var(--link); }
+.t-q { color: var(--muted); }
+.t-call { color: var(--c-important); font-weight: 700; }
+.t-li, .t-pipe, .t-hr { color: var(--accent); font-weight: 700; }
+.t-math { color: var(--hl-fn); }
+.chip.dirty { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 14%, transparent); }
+@media (max-width: 900px) {
+  html.editing { --side-now: 0px; }
+  #editor { width: 100vw; }
+  html.editing main { margin-left: 0 !important; }
+  html.editing:not(.ed-preview) main { display: none; }
+  html.ed-preview #editor { display: none; }
+  .ed-narrow { display: inline-flex !important; }
+}
+@media print { #editor { display: none !important; } html.editing main { margin-left: 0 !important; } }
+
 /* ============ export page ============ */
 body.export main { margin-left: 0; padding-top: 48px; }
 
@@ -476,10 +531,12 @@ body.export main { margin-left: 0; padding-top: 48px; }
   <button class="icon-btn" data-act="sidebar" data-icon="sidebar" title="Show / hide the sidebar  ( [ )" aria-label="Toggle sidebar"></button>
   <div class="brand" data-act="home" title="Back to the start page"><span class="logo">M<b>&darr;</b></span><span class="brand-name">Super Markdown</span></div>
   <div class="doc-title" id="doc-title"></div>
+  <span id="dirty-chip" class="chip dirty" hidden title="Press Ctrl+S to save">Not saved</span>
   <span id="live-chip" class="chip live" hidden title="This file reloads by itself when it changes on disk">Live</span>
   <div class="spacer"></div>
   <span id="stats" class="stats"></span>
   <button class="icon-btn" data-act="open-file" data-icon="open" title="Open a file  (Ctrl+O)" aria-label="Open file"></button>
+  <button class="icon-btn needs-doc needs-md" data-act="edit" data-icon="pencil" title="Edit  (E)" aria-label="Edit"></button>
   <button class="icon-btn needs-doc" data-act="search" data-icon="search" title="Search this document  (Ctrl+F)" aria-label="Search"></button>
   <button class="icon-btn" data-act="settings" data-icon="sliders" title="Reading options and themes" aria-label="Reading options"></button>
   <button class="icon-btn" data-act="menu" data-icon="more" title="More" aria-label="More actions" aria-haspopup="menu"></button>
@@ -489,6 +546,7 @@ body.export main { margin-left: 0; padding-top: 48px; }
   <button data-act="open-file" data-icon="open">Open file&hellip;<kbd>Ctrl O</kbd></button>
   <button data-act="open-folder" data-icon="folder">Open folder&hellip;</button>
   <button data-act="link" data-icon="link">Open web link&hellip;<kbd>L</kbd></button>
+  <button data-act="new-doc" data-icon="fileplus">New document</button>
   <button data-act="paste" data-icon="clipboard">Paste Markdown&hellip;</button>
   <hr>
   <button class="needs-doc" data-act="reload" data-icon="reload">Reload from disk</button>
@@ -500,7 +558,7 @@ body.export main { margin-left: 0; padding-top: 48px; }
   <button class="needs-doc" data-act="close" data-icon="x">Close this document</button>
   <hr>
   <button data-act="sample" data-icon="book">Open the sample document</button>
-  <button class="win-only" data-act="install" data-icon="download">Get the Windows installer</button>
+  <button class="win-only" data-act="install" data-icon="download">Get the Windows app (.exe)</button>
   <button data-act="help" data-icon="help">Keyboard shortcuts<kbd>?</kbd></button>
 </div>
 
@@ -560,6 +618,74 @@ body.export main { margin-left: 0; padding-top: 48px; }
   <pre id="source" hidden></pre>
 </main>
 
+<section id="editor" hidden aria-label="Markdown editor">
+  <div id="ed-bar" role="toolbar" aria-label="Formatting">
+    <button data-ed="undo" data-icon="undo" title="Undo  (Ctrl+Z)" aria-label="Undo"></button>
+    <button data-ed="redo" data-icon="redo" title="Redo  (Ctrl+Y)" aria-label="Redo"></button>
+    <span class="ed-sep"></span>
+    <button class="ed-text" data-drop="ed-menu-style" title="Text style">Style &#9662;</button>
+    <button class="ed-glyph" data-ed="bold" title="Bold  (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+    <button class="ed-glyph" data-ed="italic" title="Italic  (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+    <button class="ed-glyph" data-ed="strike" title="Strikethrough  (Ctrl+Shift+X)" aria-label="Strikethrough"><s>S</s></button>
+    <button class="ed-mark" data-ed="mark" data-icon="highlighter" title="Highlight  (Ctrl+Shift+H)" aria-label="Highlight"></button>
+    <button data-ed="code" data-icon="code" title="Code  (Ctrl+E)" aria-label="Code"></button>
+    <span class="ed-sep"></span>
+    <button data-ed="link" data-icon="link" title="Link  (Ctrl+K)" aria-label="Link"></button>
+    <button data-ed="image" data-icon="image" title="Picture" aria-label="Picture"></button>
+    <span class="ed-sep"></span>
+    <button data-ed="ul" data-icon="list" title="Bullet list" aria-label="Bullet list"></button>
+    <button data-ed="ol" data-icon="olist" title="Numbered list" aria-label="Numbered list"></button>
+    <button data-ed="task" data-icon="tasks" title="Tick list" aria-label="Tick list"></button>
+    <button data-ed="quote" data-icon="quote" title="Quote" aria-label="Quote"></button>
+    <span class="ed-sep"></span>
+    <button class="ed-text" data-drop="ed-menu-callout" title="Callout box">Callout &#9662;</button>
+    <button class="ed-text" data-drop="ed-menu-insert" title="Insert something">Insert &#9662;</button>
+    <span class="ed-grow"></span>
+    <button class="ed-text ed-narrow" data-act="ed-preview" data-icon="eye" title="Show the formatted page">Preview</button>
+    <button class="ed-text ed-save" data-act="save" data-icon="save" title="Save  (Ctrl+S)">Save</button>
+    <button class="ed-text" data-act="edit" title="Stop editing  (Esc)">Done</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-style" hidden>
+    <button data-ed="p">Normal text</button>
+    <button data-ed="h1" class="m-h1">Heading 1</button>
+    <button data-ed="h2" class="m-h2">Heading 2</button>
+    <button data-ed="h3" class="m-h3">Heading 3</button>
+    <button data-ed="h4" class="m-h4">Heading 4</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-callout" hidden>
+    <button data-ed="callout:note"><i class="dot note"></i>Note</button>
+    <button data-ed="callout:tip"><i class="dot tip"></i>Tip</button>
+    <button data-ed="callout:important"><i class="dot important"></i>Important</button>
+    <button data-ed="callout:warning"><i class="dot warning"></i>Warning</button>
+    <button data-ed="callout:caution"><i class="dot caution"></i>Caution</button>
+    <button data-ed="fold"><i class="dot"></i>Folded (click to open)</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-insert" hidden>
+    <button data-ed="table">Table</button>
+    <button data-drop-sub="ed-menu-code">Code block &#9656;</button>
+    <div class="ed-sub">Diagram</div>
+    <button data-ed="diagram:flowchart">Flowchart</button>
+    <button data-ed="diagram:sequence">Sequence (who talks to whom)</button>
+    <button data-ed="diagram:pie">Pie chart</button>
+    <button data-ed="diagram:gantt">Timeline (Gantt)</button>
+    <button data-ed="diagram:mindmap">Mind map</button>
+    <div class="ed-sub">More</div>
+    <button data-ed="mathInline">Math in a sentence</button>
+    <button data-ed="mathBlock">Math on its own line</button>
+    <button data-ed="footnote">Footnote</button>
+    <button data-ed="details">Show/hide section</button>
+    <button data-ed="hr">Divider line</button>
+    <button data-ed="frontmatter">Document info (front matter)</button>
+  </div>
+  <div class="ed-menu pop" id="ed-menu-code" hidden></div>
+  <div id="ed-scroll">
+    <div class="ed-inner">
+      <pre id="ed-hl" aria-hidden="true"></pre>
+      <textarea id="ed-text" spellcheck="true" autocomplete="off" autocapitalize="off" aria-label="Markdown text"></textarea>
+    </div>
+  </div>
+</section>
+
 <div id="settings" class="panel pop" hidden role="dialog" aria-label="Reading options">
   <div class="panel-head"><h2>Reading options</h2><button class="icon-btn small" data-act="settings" data-icon="x" aria-label="Close"></button></div>
   <div class="set-group">
@@ -617,7 +743,7 @@ body.export main { margin-left: 0; padding-top: 48px; }
   </div>
   <div class="panel-foot">
     <button class="btn small" data-act="reset">Reset to defaults</button>
-    <span class="muted small">Super Markdown 1.2</span>
+    <span class="muted small">Super Markdown 1.3</span>
   </div>
 </div>
 
@@ -634,6 +760,10 @@ body.export main { margin-left: 0; padding-top: 48px; }
     <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous heading</td></tr>
     <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Previous / next open document</td></tr>
     <tr><td><kbd>V</kbd></td><td>Show the Markdown source</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Edit the document</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Save</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd> / <kbd>I</kbd> / <kbd>K</kbd></td><td>Bold / italic / link (while editing)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd></td><td>Highlight (while editing)</td></tr>
     <tr><td><kbd>Ctrl</kbd> <kbd>V</kbd></td><td>Paste Markdown to read it</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Close whatever is open</td></tr>
   </table>
@@ -7998,6 +8128,19 @@ const ICONS = {
   code: '<path d="m8 7-5 5 5 5m8-10 5 5-5 5"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14m0 3.5v.01"/>',
   reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+  fileplus: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6m-3-3h6"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
+  highlighter: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  olist: '<path d="M10 6h11M10 12h11M10 18h11"/><path d="M4 4v4M3 14a1.5 1.5 0 0 1 3 0c0 1-3 2-3 3h3"/>',
+  tasks: '<rect x="3" y="4" width="6" height="6" rx="1"/><path d="m4.5 7 1 1 2-2M13 7h8M13 17h8"/><rect x="3" y="14" width="6" height="6" rx="1"/>',
+  quote: '<path d="M6 17h3l2-4V7H5v6h3zM14 17h3l2-4V7h-6v6h3z"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   book: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20v-5"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
@@ -8069,7 +8212,7 @@ function applySettings({ rerender = false } = {}) {
 }
 
 function applySidebar() {
-  const show = current && (isNarrow() ? mobileSide : S.sidebar);
+  const show = current && !root.classList.contains('editing') && (isNarrow() ? mobileSide : S.sidebar);
   root.classList.toggle('side-off', !show);
   $('#scrim').hidden = !(show && isNarrow());
 }
@@ -8259,7 +8402,7 @@ const CODE_EXT = {
 };
 const MD_ONLY = /\.(md|markdown|mdown|mkd|mkdn|mdwn)$/i;
 const HOSTED_URL = 'https://weellio.github.io/supermarkdown/SuperMarkdown.html';
-const WINDOWS_INSTALLER = 'https://github.com/weellio/supermarkdown/releases/latest/download/SuperMarkdown-Windows.zip';
+const WINDOWS_INSTALLER = 'https://github.com/weellio/supermarkdown/releases/latest/download/SuperMarkdown.exe';
 const extOf = name => { const m = /\.([^./\\]+)$/.exec(name); return m ? m[1].toLowerCase() : name.toLowerCase(); };
 
 let docs = [];
@@ -8487,6 +8630,8 @@ function openDoc(id) {
   applySettings();
   store.set('active', doc.id);
   updateLive();
+  $('#dirty-chip').hidden = !doc.dirty;
+  if (editing) startEditing();
 }
 
 function closeDoc(id = current?.id) {
@@ -8504,6 +8649,7 @@ function closeDoc(id = current?.id) {
 }
 
 function showWelcome() {
+  stopEditing();
   if (current) positions[current.id] = scrollY;
   current = null;
   closeSearch();
@@ -8529,7 +8675,7 @@ function persistDocs() {
   for (const d of [current, ...docs.filter(d => d !== current)].filter(Boolean)) {
     if (d.text.length > budget || keep.length >= 15) continue;
     budget -= d.text.length;
-    keep.push({ id: d.id, name: d.name, path: d.path, url: d.url, fileBase: d.fileBase, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
+    keep.push({ id: d.id, name: d.name, path: d.path, url: d.url, fileBase: d.fileBase, dirty: !!d.dirty, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
   }
   while (keep.length && !store.set('docs', keep)) keep.pop();
   if (current) store.set('active', current.id);
@@ -8929,7 +9075,7 @@ let checking = false;
 function updateLive() { $('#live-chip').hidden = !(current && current.handle && S.watch); }
 setInterval(async () => {
   const doc = current;
-  if (checking || !doc || !doc.handle || !S.watch || document.hidden) return;
+  if (checking || !doc || !doc.handle || !S.watch || document.hidden || doc.dirty) return;
   checking = true;
   try {
     const f = await doc.handle.getFile();
@@ -9214,6 +9360,10 @@ function togglePop(id, force) {
 }
 
 const actions = {
+  edit: () => (editing ? stopEditing() : startEditing()),
+  'new-doc': newDoc,
+  save: saveDoc,
+  'ed-preview': () => root.classList.toggle('ed-preview'),
   'open-file': openFilePicker,
   'open-folder': async () => {
     if (window.showDirectoryPicker) {
@@ -9354,6 +9504,7 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); return openFilePicker(); }
   if (mod && !e.altKey && e.key.toLowerCase() === 'f' && current) { e.preventDefault(); return openSearch(); }
+  if (mod && !e.altKey && e.key.toLowerCase() === 's' && current) { e.preventDefault(); return saveDoc(); }
   if (e.key === 'Escape') {
     if (!$('#lightbox').hidden) return void ($('#lightbox').hidden = true);
     if (!$('#searchbar').hidden) return closeSearch();
@@ -9375,6 +9526,7 @@ document.addEventListener('keydown', e => {
   if (k === '[') return actions.sidebar();
   if (k === 'r' || k === 'R') return setSetting('ruler', !S.ruler);
   if (k === 'v' || k === 'V') return actions.source();
+  if (k === 'e' || k === 'E') { e.preventDefault(); return startEditing(); }
   if (k === 'j' || k === 'J') return nextHeading(1);
   if (k === 'k' || k === 'K') return nextHeading(-1);
   if (k === ',' || k === '.') {
@@ -9407,6 +9559,380 @@ function readLaunchedFile() {
     return null;
   }
 }
+
+/* ---------------- editor ----------------
+   Markdown on the left (with colour highlighting), the formatted page live on the right.
+   Toolbar buttons write the Markdown for you. Edits go through execCommand('insertText')
+   so Ctrl+Z / Ctrl+Y keep working. */
+let editing = false;
+let edTimer = 0, edPersistTimer = 0;
+const ta = $('#ed-text');
+const hl = $('#ed-hl');
+const HL_LIMIT = 300000;   // above this the colour layer is skipped to keep typing fast
+
+const MERMAID_TEMPLATES = {
+  flowchart: 'flowchart LR\n    A[Start] --> B{Choice?}\n    B -- Yes --> C[Do this]\n    B -- No --> D[Do that]',
+  sequence: 'sequenceDiagram\n    Alice->>Bob: Hello Bob\n    Bob-->>Alice: Hi Alice',
+  pie: 'pie title Time spent\n    "Work" : 8\n    "Family" : 6\n    "Sleep" : 8\n    "Other" : 2',
+  gantt: 'gantt\n    title Plan\n    dateFormat YYYY-MM-DD\n    section Build\n    First task :a1, 2026-01-05, 7d\n    Second task :after a1, 5d',
+  mindmap: 'mindmap\n  root((Topic))\n    Idea one\n    Idea two\n      Detail',
+};
+const CODE_LANGS = ['', 'python', 'javascript', 'typescript', 'bash', 'powershell', 'sql', 'json', 'yaml', 'html', 'css', 'csharp', 'java', 'go'];
+
+function edReplace(start, end, text, selStart, selEnd) {
+  ta.focus();
+  ta.setSelectionRange(start, end);
+  // insertText keeps the browser's undo history; setRangeText is the fallback
+  if (!document.execCommand('insertText', false, text)) {
+    ta.setRangeText(text, start, end, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  ta.setSelectionRange(selStart, selEnd);
+}
+
+function wrapSel(before, after = before, placeholder = 'text') {
+  const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd, sel = v.slice(s, e);
+  // already wrapped: unwrap (markers just outside, or inside, the selection)
+  if (v.slice(s - before.length, s) === before && v.slice(e, e + after.length) === after) {
+    return edReplace(s - before.length, e + after.length, sel, s - before.length, e - before.length);
+  }
+  if (sel.length >= before.length + after.length && sel.startsWith(before) && sel.endsWith(after)) {
+    const inner = sel.slice(before.length, sel.length - after.length);
+    return edReplace(s, e, inner, s, s + inner.length);
+  }
+  const text = sel || placeholder;
+  const lead = /^\s*/.exec(text)[0], trail = /\s*$/.exec(text)[0], core = text.trim() || placeholder;
+  const at = s + lead.length + before.length;
+  edReplace(s, e, lead + before + core + after + (text.trim() ? trail : ''), at, at + core.length);
+}
+
+function lineSpan() {
+  const v = ta.value;
+  const s = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let endAt = ta.selectionEnd;
+  if (endAt > ta.selectionStart && v[endAt - 1] === '\n') endAt--;
+  let e = v.indexOf('\n', endAt);
+  if (e < 0) e = v.length;
+  return [s, e];
+}
+
+// apply (or remove, when every line already has it) a marker at the start of each selected line
+const LIST_MARK = /^(\s*)(?:[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/;
+function prefixLines(kind) {
+  const [s, e] = lineSpan();
+  const lines = ta.value.slice(s, e).split('\n');
+  const tests = { ul: /^\s*[-*+]\s+(?!\[[ xX]\])/, ol: /^\s*\d+[.)]\s+/, task: /^\s*[-*+]\s+\[[ xX]\]\s+/, quote: /^\s*>\s?/ };
+  const used = lines.filter(l => l.trim());
+  const all = used.length > 0 && used.every(l => tests[kind].test(l));
+  let n = 0;
+  const out = lines.map(l => {
+    if (!l.trim() && lines.length > 1) return l;
+    if (kind === 'quote') return all ? l.replace(/^(\s*)>\s?/, '$1') : '> ' + l;
+    const ind = /^\s*/.exec(l)[0];
+    const body = l.replace(LIST_MARK, '').trimStart();
+    if (all) return ind + body;
+    n++;
+    return ind + (kind === 'ul' ? '- ' : kind === 'ol' ? n + '. ' : '- [ ] ') + body;
+  }).join('\n');
+  edReplace(s, e, out, s + out.length, s + out.length);
+}
+
+function setHeading(level) {
+  const [s, e] = lineSpan();
+  const lines = ta.value.slice(s, e).split('\n');
+  const want = level ? '#'.repeat(level) + ' ' : '';
+  const same = level && lines.every(l => l.startsWith(want) && l[level] === ' ');
+  const out = lines.map(l => (same ? '' : want) + l.replace(/^#{1,6}\s+/, '')).join('\n');
+  edReplace(s, e, out, s + out.length, s + out.length);
+}
+
+// put a block on its own lines, with a blank line around it
+function insertBlock(block, selFrom = block.length, selTo = selFrom) {
+  const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+  const before = v.slice(0, s), after = v.slice(e);
+  const pre = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const post = after === '' ? '\n' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  edReplace(s, e, pre + block + post, s + pre.length + selFrom, s + pre.length + selTo);
+}
+
+function selectedText() { return ta.value.slice(ta.selectionStart, ta.selectionEnd); }
+
+const ED = {
+  undo: () => { ta.focus(); document.execCommand('undo'); },
+  redo: () => { ta.focus(); document.execCommand('redo'); },
+  p: () => setHeading(0), h1: () => setHeading(1), h2: () => setHeading(2), h3: () => setHeading(3), h4: () => setHeading(4),
+  bold: () => wrapSel('**', '**', 'bold text'),
+  italic: () => wrapSel('*', '*', 'italic text'),
+  strike: () => wrapSel('~~', '~~', 'crossed-out text'),
+  mark: () => wrapSel('==', '==', 'highlighted text'),
+  code: () => wrapSel('`', '`', 'code'),
+  link: () => {
+    const sel = selectedText(), s = ta.selectionStart;
+    if (/^https?:\/\/\S+$/.test(sel.trim())) { const t = `[link text](${sel.trim()})`; return edReplace(s, ta.selectionEnd, t, s + 1, s + 10); }
+    const label = sel || 'link text', t = `[${label}](https://)`;
+    edReplace(s, ta.selectionEnd, t, s + label.length + 3, s + label.length + 11);
+  },
+  image: () => { const s = ta.selectionStart, alt = selectedText() || 'description'; const t = `![${alt}](picture.png)`; edReplace(s, ta.selectionEnd, t, s + alt.length + 4, s + t.length - 1); },
+  ul: () => prefixLines('ul'), ol: () => prefixLines('ol'), task: () => prefixLines('task'), quote: () => prefixLines('quote'),
+  callout: kind => {
+    const sel = selectedText().replace(/\n+$/, '');
+    const head = `> [!${kind.toUpperCase()}]\n`;
+    if (sel) return insertBlock(head + sel.split('\n').map(l => '> ' + l).join('\n'));
+    const body = { note: 'Something the reader should notice.', tip: 'A helpful hint.', important: 'Something people must know.', warning: 'Something that needs attention.', caution: 'Something risky.' }[kind];
+    insertBlock(head + '> ' + body, head.length + 2, head.length + 2 + body.length);
+  },
+  fold: () => { const t = '> [!NOTE]- Click to open\n> Hidden until opened.'; insertBlock(t, 10, 24); },
+  table: () => { const t = '| Column | Column | Column |\n|---|---|---|\n| Text | Text | Text |\n| Text | Text | Text |\n'; insertBlock(t.trimEnd(), 2, 8); },
+  codeblock: lang => {
+    const sel = selectedText().replace(/\n+$/, '');
+    const fence = '```';
+    if (sel) return insertBlock(`${fence}${lang}\n${sel}\n${fence}`);
+    const t = `${fence}${lang}\ncode goes here\n${fence}`;
+    insertBlock(t, fence.length + lang.length + 1, fence.length + lang.length + 15);
+  },
+  diagram: kind => { const body = MERMAID_TEMPLATES[kind]; insertBlock('```mermaid\n' + body + '\n```', 11, 11 + body.length); },
+  mathInline: () => wrapSel('$', '$', 'x^2'),
+  mathBlock: () => { const body = '\\int_0^1 x^2 \\, dx = \\frac{1}{3}'; insertBlock('$$\n' + body + '\n$$', 3, 3 + body.length); },
+  footnote: () => {
+    const v = ta.value;
+    let n = 1;
+    while (v.includes(`[^${n}]`)) n++;
+    const ref = `[^${n}]`, s = ta.selectionEnd;
+    edReplace(s, s, ref, s + ref.length, s + ref.length);
+    const v2 = ta.value, def = `[^${n}]: Footnote text.`;
+    const pre = v2.endsWith('\n\n') ? '' : v2.endsWith('\n') ? '\n' : '\n\n';
+    edReplace(v2.length, v2.length, pre + def + '\n', v2.length + pre.length + ref.length + 2, v2.length + pre.length + def.length);
+  },
+  details: () => { const t = '<details>\n<summary>Click to show more</summary>\n\nHidden text.\n\n</details>'; insertBlock(t, 19, 37); },
+  hr: () => insertBlock('---'),
+  frontmatter: () => {
+    if (/^---\n/.test(ta.value)) return toast('This document already has front matter at the top.');
+    const t = '---\ntitle: Title\ntags: [one, two]\n---\n\n';
+    edReplace(0, 0, t, 11, 16);
+  },
+};
+
+function hlInline(h) {
+  return h
+    .replace(/(`+)([^`]+?)\1/g, '<span class="t-code">$&</span>')
+    .replace(/\*\*[^*\n]+?\*\*/g, '<span class="t-b">$&</span>')
+    .replace(/(^|[^*\w])(\*[^*\s][^*\n]*?\*)(?!\*)/g, '$1<span class="t-i">$2</span>')
+    .replace(/~~[^~\n]+?~~/g, '<span class="t-s">$&</span>')
+    .replace(/==[^=\n]+?==/g, '<span class="t-m">$&</span>')
+    .replace(/!?\[[^\]\n]*\]\([^)\n]*\)/g, '<span class="t-a">$&</span>')
+    .replace(/\$[^$\n]+\$/g, '<span class="t-math">$&</span>');
+}
+function highlightMd(src) {
+  let fence = null;
+  const out = src.split('\n').map(line => {
+    const h = esc(line);
+    const f = /^\s*(```+|~~~+)/.exec(line);
+    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null; return `<span class="t-fence">${h}</span>`; }
+    if (f) { fence = f[1]; return `<span class="t-fence">${h}</span>`; }
+    if (/^#{1,6}\s/.test(line)) return `<span class="t-h">${h}</span>`;
+    if (/^\s*>/.test(line)) return `<span class="t-q">${hlInline(h).replace(/\[![A-Za-z]+\][+-]?/, '<span class="t-call">$&</span>')}</span>`;
+    if (/^\s*([-*+]|\d+[.)])\s/.test(line)) {
+      const m = /^(\s*(?:[-*+]|\d+[.)])\s(?:\[[ xX]\]\s)?)/.exec(h);
+      return `<span class="t-li">${m[1]}</span>` + hlInline(h.slice(m[1].length));
+    }
+    if (/^\s*\|/.test(line)) return h.replace(/\|/g, '<span class="t-pipe">|</span>');
+    if (/^(---|\*\*\*|___)\s*$/.test(line)) return `<span class="t-hr">${h}</span>`;
+    return hlInline(h);
+  });
+  return out.join('\n') + '\n​';   // keeps the last empty line as tall as the textarea's
+}
+
+function paintEditor() {
+  const big = ta.value.length > HL_LIMIT;
+  root.classList.toggle('ed-plain', big);
+  hl.innerHTML = big ? '' : highlightMd(ta.value);
+  if (big) hl.textContent = ta.value + '\n​';
+}
+
+function setDirty(doc, dirty) {
+  doc.dirty = dirty;
+  if (doc === current) $('#dirty-chip').hidden = !dirty;
+}
+
+function startEditing() {
+  if (!current) return;
+  if (current.kind === 'html') return toast("This document came from a web page, so it can't be edited as Markdown.");
+  editing = true;
+  closeSearch();
+  setSource(false);
+  root.classList.add('editing');
+  $('#editor').hidden = false;
+  ta.value = current.text;
+  paintEditor();
+  for (const b of $$('[data-act="edit"]')) b.classList.add('on');
+  applySidebar();
+  ta.focus();
+  ta.setSelectionRange(0, 0);
+}
+
+function stopEditing() {
+  if (!editing) return;
+  editing = false;
+  root.classList.remove('editing', 'ed-preview');
+  $('#editor').hidden = true;
+  for (const b of $$('[data-act="edit"]')) b.classList.remove('on');
+  applySidebar();
+  if (current) renderCurrent({ keepScroll: true });
+}
+
+ta.addEventListener('input', () => {
+  const doc = current;
+  if (!doc) return;
+  doc.text = ta.value;
+  setDirty(doc, true);
+  paintEditor();
+  clearTimeout(edTimer);
+  edTimer = setTimeout(() => { if (doc === current) renderCurrent({ keepScroll: true }); }, $('#doc .mermaid-block') ? 700 : 250);
+  clearTimeout(edPersistTimer);
+  edPersistTimer = setTimeout(persistDocs, 1000);
+});
+
+// the formatted page follows the Markdown as you scroll
+$('#ed-scroll').addEventListener('scroll', () => {
+  const sc = $('#ed-scroll');
+  const ratio = sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight);
+  scrollTo(0, ratio * (document.documentElement.scrollHeight - innerHeight));
+}, { passive: true });
+
+ta.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (mod && !e.altKey) {
+    const keys = { b: 'bold', i: 'italic', k: 'link', e: 'code' };
+    if (keys[k] && !e.shiftKey) { e.preventDefault(); return ED[keys[k]](); }
+    if (k === 'h' && e.shiftKey) { e.preventDefault(); return ED.mark(); }
+    if (k === 'x' && e.shiftKey) { e.preventDefault(); return ED.strike(); }
+    return;
+  }
+  if (e.key === 'Escape') { e.preventDefault(); return stopEditing(); }
+  if (e.key === 'Tab') {
+    // indent / outdent the selected lines (lists nest this way)
+    e.preventDefault();
+    const [s, en] = lineSpan();
+    const lines = ta.value.slice(s, en).split('\n');
+    const out = lines.map(l => (e.shiftKey ? l.replace(/^( {1,2}|\t)/, '') : '  ' + l)).join('\n');
+    if (ta.selectionStart === ta.selectionEnd && !e.shiftKey && !LIST_MARK.test(lines[0])) {
+      const p = ta.selectionStart; return edReplace(p, p, '  ', p + 2, p + 2);
+    }
+    return edReplace(s, en, out, s, s + out.length);
+  }
+  if (e.key === 'Enter' && !e.shiftKey && ta.selectionStart === ta.selectionEnd) {
+    // carry a list on to the next line; Enter on an empty item ends the list
+    const v = ta.value, p = ta.selectionStart;
+    const ls = v.lastIndexOf('\n', p - 1) + 1;
+    const line = v.slice(ls, p);
+    const m = /^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)([.)]) |> )/.exec(line);
+    if (!m) return;
+    e.preventDefault();
+    if (line.trim() === m[2].trim()) return edReplace(ls, p, '', ls, ls);
+    let next = m[2];
+    if (m[3]) next = (+m[3] + 1) + m[4] + ' ';
+    else if (/\[[xX]\]/.test(next)) next = next.replace(/\[[xX]\]/, '[ ]');
+    const ins = '\n' + m[1] + next;
+    edReplace(p, p, ins, p + ins.length, p + ins.length);
+  }
+});
+
+// toolbar: buttons keep the text selection (mousedown would otherwise take focus)
+function openMenu(id, anchor, beside) {
+  const menu = document.getElementById(id);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(beside ? r.right + 4 : r.left, innerWidth - 250)) + 'px';
+  menu.style.top = (beside ? r.top : r.bottom + 4) + 'px';
+  menu.hidden = false;
+}
+const edArea = $('#editor');   // the toolbar and its drop-down menus
+edArea.addEventListener('mousedown', e => { if (e.target.closest('#ed-bar button, .ed-menu button')) e.preventDefault(); });
+edArea.addEventListener('click', e => {
+  const drop = e.target.closest('[data-drop]');
+  if (drop) {
+    const wasOpen = !document.getElementById(drop.dataset.drop).hidden;
+    for (const m of $$('.ed-menu')) m.hidden = true;
+    if (!wasOpen) openMenu(drop.dataset.drop, drop, false);
+    return;
+  }
+  const sub = e.target.closest('[data-drop-sub]');
+  if (sub) { openMenu(sub.dataset.dropSub, sub, true); return; }
+  const b = e.target.closest('[data-ed]');
+  if (!b) return;
+  for (const m of $$('.ed-menu')) m.hidden = true;
+  const [cmd, arg] = b.dataset.ed.split(':');
+  if (ED[cmd]) ED[cmd](arg);
+});
+document.addEventListener('click', e => { if (!e.target.closest('#ed-bar, .ed-menu')) for (const m of $$('.ed-menu')) m.hidden = true; });
+
+// fill the language list once
+$('#ed-menu-code').innerHTML = CODE_LANGS.map(l => `<button data-ed="codeblock:${l}">${l || 'Plain text'}</button>`).join('');
+
+function mdName(doc) {
+  const n = doc.name || 'document.md';
+  return /\.(md|markdown|mdown|mkd|mkdn|mdwn|mdx|txt)$/i.test(n) ? n : n.replace(/\.[^.]+$/, '') + '.md';
+}
+
+async function writeHandle(handle, text) {
+  if (handle.queryPermission && (await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+    if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('permission was refused');
+  }
+  const w = await handle.createWritable();
+  await w.write(text);
+  await w.close();
+  return handle.getFile();
+}
+
+async function saveDoc() {
+  const doc = current;
+  if (!doc || doc.kind === 'html') return;
+  if (editing) doc.text = ta.value;
+  if (doc.handle && doc.handle.createWritable) {
+    try {
+      const f = await writeHandle(doc.handle, doc.text);
+      doc.lastModified = f.lastModified;
+      setDirty(doc, false);
+      persistDocs();
+      return toast('Saved.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      toast(`Couldn't save to the original file (${err.message}). Choose where to save a copy.`, 'error');
+    }
+  }
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: mdName(doc), types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.txt'] } }] });
+      const f = await writeHandle(h, doc.text);
+      Object.assign(doc, { handle: h, name: h.name, path: h.name, lastModified: f.lastModified, pasted: false, fileBase: undefined });
+      setDirty(doc, false);
+      renderFiles();
+      updateLive();
+      persistDocs();
+      return toast('Saved.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  download(mdName(doc), doc.text, 'text/markdown');
+  setDirty(doc, false);
+  persistDocs();
+  toast('Saved to your Downloads folder.');
+}
+
+function newDoc() {
+  const doc = upsertDoc({ name: 'Untitled.md', path: 'Untitled.md', text: '# Untitled\n\n', kind: 'md', handle: null, lastModified: Date.now(), pasted: true });
+  openDoc(doc.id);
+  renderFiles();
+  startEditing();
+  ta.setSelectionRange(2, 10);
+}
+
+addEventListener('beforeunload', e => {
+  // with "remember documents" off, unsaved edits would be lost
+  if (!S.remember && docs.some(d => d.dirty)) { e.preventDefault(); e.returnValue = ''; }
+});
+
 
 /* ---------------- start ---------------- */
 function boot() {
