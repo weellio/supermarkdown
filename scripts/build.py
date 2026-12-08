@@ -10,6 +10,7 @@ Vendor libraries come from vendor-src/node_modules (run `npm install` in vendor-
 """
 import base64
 import json
+import shutil
 import os
 import subprocess
 import re
@@ -20,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 NM = ROOT / "vendor-src" / "node_modules"
-VERSION = "1.4"
+VERSION = "1.5"
 SENTINEL = ""
 
 VENDOR = [
@@ -96,7 +97,7 @@ def katex_css() -> str:
 def build(full: bool) -> str:
     tpl = read(SRC / "template.html")
     css = read(SRC / "app.css").replace("/*@FONTS@*/", font_css())
-    app = read(SRC / "app.js").replace("{{BUILD}}", "full" if full else "lite").replace("/*@EDITOR@*/", read(SRC / "editor.js"))
+    app = read(SRC / "app.js").replace("{{BUILD}}", "full" if full else "lite").replace("/*@EDITOR@*/", read(SRC / "editor.js") + "\n" + read(SRC / "host.js"))
     vendor = "\n".join(f"<script>\n{inline_script_safe(read(p))}\n</script>" for p in VENDOR)
 
     lazy, credits, helptext = "", "", ""
@@ -140,6 +141,7 @@ def main():
     print("bundled:", ", ".join(f"{k} {v}" for k, v in versions.items()))
     build_windows_zip()
     build_exe()
+    build_window_app()
 
 
 def build_windows_zip():
@@ -190,6 +192,52 @@ def build_exe():
     if r.returncode != 0:
         sys.exit("csc failed:\n" + r.stdout + r.stderr)
     print(f"{out.name}: {out.stat().st_size / 1024 / 1024:.2f} MB")
+
+
+WINDOW_README = """Super Markdown {version}: the Windows app with its own window
+
+Keep this whole folder together. The exe needs the files next to it.
+
+Set up double-click (once):
+1. Right-click SuperMarkdownWindow.exe, choose Properties, tick Unblock, click OK.
+2. Right-click any .md file, choose Open with, then Choose another app.
+3. Tick "Always use this app to open .md files".
+4. Click More apps, then "Look for another app on this PC", and pick SuperMarkdownWindow.exe.
+
+What it does:
+- Opens Markdown files formatted, in their own window.
+- Ctrl+S saves straight back to the file.
+- Updates by itself when the file changes on disk.
+
+It needs Microsoft Edge WebView2. Windows 11 has it, and most Windows 10 PCs do too.
+Without it, the app offers to open the file in your web browser instead.
+
+https://github.com/weellio/supermarkdown
+"""
+
+
+def build_window_app():
+    """dist/SuperMarkdown-Window.zip: the app with its own window (Edge WebView2), as a folder."""
+    dotnet = shutil.which("dotnet")
+    if not dotnet:
+        print("SuperMarkdown-Window.zip: skipped (no dotnet SDK here)")
+        return
+    proj = ROOT / "windows-app" / "SuperMarkdownWindow.csproj"
+    pub = ROOT / "dist" / "window"
+    shutil.rmtree(pub, ignore_errors=True)
+    r = subprocess.run([dotnet, "publish", str(proj), "-c", "Release", "-o", str(pub), "--nologo", "-v", "q",
+                        f"-p:Version={VERSION}.0"], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("dotnet publish failed:\n" + r.stdout + r.stderr)
+    # the exe, WebView2Core + WinForms, and the x86 loader next to the exe (the WPF part isn't used)
+    keep = [f for f in pub.glob("*") if f.is_file() and f.suffix.lower() in (".exe", ".dll", ".config") and "Wpf" not in f.name]
+    out = ROOT / "dist" / "SuperMarkdown-Window.zip"
+    top = "SuperMarkdown-Window/"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(keep):
+            z.write(f, top + f.relative_to(pub).as_posix())
+        z.writestr(top + "How to set up.txt", WINDOW_README.format(version=VERSION).replace("\n", "\r\n"))
+    print(f"{out.name}: {out.stat().st_size / 1024 / 1024:.2f} MB ({len(keep)} files)")
 
 
 if __name__ == "__main__":

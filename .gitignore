@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 Thumbs.db
 dist/
+windows-app/bin/
+windows-app/obj/

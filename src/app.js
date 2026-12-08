@@ -572,7 +572,7 @@ function persistDocs() {
   for (const d of [current, ...docs.filter(d => d !== current)].filter(Boolean)) {
     if (d.text.length > budget || keep.length >= 15) continue;
     budget -= d.text.length;
-    keep.push({ id: d.id, name: d.name, path: d.path, url: d.url, fileBase: d.fileBase, dirty: !!d.dirty, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
+    keep.push({ id: d.id, name: d.name, path: d.path, hostPath: d.hostPath, url: d.url, fileBase: d.fileBase, dirty: !!d.dirty, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
   }
   while (keep.length && !store.set('docs', keep)) keep.pop();
   if (current) store.set('active', current.id);
@@ -969,7 +969,7 @@ $('#recent-list').addEventListener('click', e => { const b = e.target.closest('[
 
 /* ---------------- live reload (Chromium: dropped or picked files) ---------------- */
 let checking = false;
-function updateLive() { $('#live-chip').hidden = !(current && current.handle && S.watch); }
+function updateLive() { $('#live-chip').hidden = !(current && (current.handle || current.hostPath) && S.watch); }
 setInterval(async () => {
   const doc = current;
   if (checking || !doc || !doc.handle || !S.watch || document.hidden || doc.dirty) return;
@@ -991,6 +991,7 @@ setInterval(async () => {
 
 /* ---------------- opening files ---------------- */
 async function openFilePicker() {
+  if (HOST) return hostOpen();
   if (window.showOpenFilePicker) {
     try {
       const handles = await showOpenFilePicker({ multiple: true, types: [{ description: 'Markdown and text', accept: { 'text/markdown': ['.md', '.markdown', '.mdown', '.mkd', '.mdx', '.txt'] } }], excludeAcceptAllOption: false });
@@ -1330,6 +1331,7 @@ const actions = {
   reload: async () => {
     if (!current) return;
     if (current.url) { positions[current.id] = scrollY; return openUrl(current.url); }
+    if (current.hostPath && HOST) return hostReload(current);
     if (current.fileBase) return toast('To reload, double-click the file again.');
     if (!current.handle) return toast('To reload, drop the file here again. (This browser did not give a live link to it.)');
     try { const f = await current.handle.getFile(); current.text = await readText(f); current.lastModified = f.lastModified; renderCurrent({ keepScroll: true }); persistDocs(); toast('Reloaded.'); }
@@ -1450,7 +1452,15 @@ function readLaunchedFile() {
     } else {
       text = raw.replace(/<\uE000/g, '<');
     }
-    return upsertDoc({ name, path, fileBase: base, text, kind: kindFor(name), handle: null, lastModified: Date.now() });
+    // unsaved edits from last time win over the copy on disk: never drop them silently
+    const edited = docs.find(x => !x.url && !x.pasted && x.dirty && normPath(x.path || x.name) === normPath(path || name));
+    if (edited && edited.text !== text) {
+      Object.assign(edited, { fileBase: base, hostPath: HOST ? path : edited.hostPath });
+      setTimeout(() => toast(`${name} has unsaved edits from last time, shown here. Save to keep them. ` +
+        (HOST ? 'Reload to see the file on disk instead.' : 'To see the file on disk instead, close it here and open the file again.'), 'info', 9000), 400);
+      return edited;
+    }
+    return upsertDoc({ name, path, hostPath: HOST ? path : undefined, fileBase: base, text, kind: kindFor(name), handle: null, lastModified: Date.now(), dirty: false });
   } catch (err) {
     toast(`Couldn't open ${name}: ${err.message}`, 'error');
     return null;
@@ -1471,7 +1481,7 @@ function boot() {
   const saved = S.remember ? store.get('docs', []) : [];
   if (Array.isArray(saved)) for (const d of saved) if (d && typeof d.text === 'string' && d.id) docs.push(Object.assign({ handle: null }, d));
   renderFiles();
-  root.classList.toggle('is-windows', /Windows/i.test(navigator.userAgent));
+  root.classList.toggle('is-windows', !HOST && /Windows/i.test(navigator.userAgent));
   const launched = readLaunchedFile();
   const active = launched || docs.find(d => d.id === store.get('active', null));
   if (active) openDoc(active.id); else showWelcome();

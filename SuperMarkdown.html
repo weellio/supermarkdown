@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Super Markdown 1.4 (full build) - a single-file, offline Markdown reader.
+  Super Markdown 1.5 (full build) - a single-file, offline Markdown reader.
   Drop a .md file (or a whole folder) onto this page. Nothing is uploaded; nothing is installed.
 
   Bundled third-party software (all inlined below, unmodified apart from HTML-safe escaping):
@@ -743,7 +743,7 @@ body.export main { margin-left: 0; padding-top: 48px; }
   </div>
   <div class="panel-foot">
     <button class="btn small" data-act="reset">Reset to defaults</button>
-    <span class="muted small">Super Markdown 1.4</span>
+    <span class="muted small">Super Markdown 1.5</span>
   </div>
 </div>
 
@@ -8675,7 +8675,7 @@ function persistDocs() {
   for (const d of [current, ...docs.filter(d => d !== current)].filter(Boolean)) {
     if (d.text.length > budget || keep.length >= 15) continue;
     budget -= d.text.length;
-    keep.push({ id: d.id, name: d.name, path: d.path, url: d.url, fileBase: d.fileBase, dirty: !!d.dirty, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
+    keep.push({ id: d.id, name: d.name, path: d.path, hostPath: d.hostPath, url: d.url, fileBase: d.fileBase, dirty: !!d.dirty, text: d.text, kind: d.kind, pasted: !!d.pasted, lastModified: d.lastModified });
   }
   while (keep.length && !store.set('docs', keep)) keep.pop();
   if (current) store.set('active', current.id);
@@ -9072,7 +9072,7 @@ $('#recent-list').addEventListener('click', e => { const b = e.target.closest('[
 
 /* ---------------- live reload (Chromium: dropped or picked files) ---------------- */
 let checking = false;
-function updateLive() { $('#live-chip').hidden = !(current && current.handle && S.watch); }
+function updateLive() { $('#live-chip').hidden = !(current && (current.handle || current.hostPath) && S.watch); }
 setInterval(async () => {
   const doc = current;
   if (checking || !doc || !doc.handle || !S.watch || document.hidden || doc.dirty) return;
@@ -9094,6 +9094,7 @@ setInterval(async () => {
 
 /* ---------------- opening files ---------------- */
 async function openFilePicker() {
+  if (HOST) return hostOpen();
   if (window.showOpenFilePicker) {
     try {
       const handles = await showOpenFilePicker({ multiple: true, types: [{ description: 'Markdown and text', accept: { 'text/markdown': ['.md', '.markdown', '.mdown', '.mkd', '.mdx', '.txt'] } }], excludeAcceptAllOption: false });
@@ -9433,6 +9434,7 @@ const actions = {
   reload: async () => {
     if (!current) return;
     if (current.url) { positions[current.id] = scrollY; return openUrl(current.url); }
+    if (current.hostPath && HOST) return hostReload(current);
     if (current.fileBase) return toast('To reload, double-click the file again.');
     if (!current.handle) return toast('To reload, drop the file here again. (This browser did not give a live link to it.)');
     try { const f = await current.handle.getFile(); current.text = await readText(f); current.lastModified = f.lastModified; renderCurrent({ keepScroll: true }); persistDocs(); toast('Reloaded.'); }
@@ -9553,7 +9555,15 @@ function readLaunchedFile() {
     } else {
       text = raw.replace(/<\uE000/g, '<');
     }
-    return upsertDoc({ name, path, fileBase: base, text, kind: kindFor(name), handle: null, lastModified: Date.now() });
+    // unsaved edits from last time win over the copy on disk: never drop them silently
+    const edited = docs.find(x => !x.url && !x.pasted && x.dirty && normPath(x.path || x.name) === normPath(path || name));
+    if (edited && edited.text !== text) {
+      Object.assign(edited, { fileBase: base, hostPath: HOST ? path : edited.hostPath });
+      setTimeout(() => toast(`${name} has unsaved edits from last time, shown here. Save to keep them. ` +
+        (HOST ? 'Reload to see the file on disk instead.' : 'To see the file on disk instead, close it here and open the file again.'), 'info', 9000), 400);
+      return edited;
+    }
+    return upsertDoc({ name, path, hostPath: HOST ? path : undefined, fileBase: base, text, kind: kindFor(name), handle: null, lastModified: Date.now(), dirty: false });
   } catch (err) {
     toast(`Couldn't open ${name}: ${err.message}`, 'error');
     return null;
@@ -9888,6 +9898,7 @@ async function saveDoc() {
   const doc = current;
   if (!doc || doc.kind === 'html') return;
   if (editing) doc.text = ta.value;
+  if (HOST) return hostSave(doc);
   if (doc.handle && doc.handle.createWritable) {
     try {
       const f = await writeHandle(doc.handle, doc.text);
@@ -9933,6 +9944,134 @@ addEventListener('beforeunload', e => {
   if (!S.remember && docs.some(d => d.dirty)) { e.preventDefault(); e.returnValue = ''; }
 });
 
+/* ---------------- Windows app (SuperMarkdownWindow.exe, Edge WebView2) ---------------- */
+// Inside the Windows app the page asks its host to open files, save them in place and watch
+// them for changes. In a normal browser HOST is null and none of this runs.
+const HOST = window.chrome && window.chrome.webview ? window.chrome.webview : null;
+const hostWait = new Map();
+let hostSeq = 0;
+
+function hostCall(msg) {
+  return new Promise((resolve, reject) => {
+    const id = ++hostSeq;
+    hostWait.set(id, { resolve, reject });
+    HOST.postMessage(Object.assign({ id }, msg));
+  });
+}
+
+function b64bytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+const samePath = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+// f = { name, path, base, data (base64 bytes), mtime } from the host
+function hostDoc(f) {
+  return upsertDoc({ name: f.name, path: f.path, hostPath: f.path, fileBase: f.base, text: decode(b64bytes(f.data)),
+    kind: kindFor(f.name), handle: null, lastModified: f.mtime, pasted: false });
+}
+
+function hostShow(files) {
+  let first = null;
+  for (const f of files || []) { const d = hostDoc(f); first = first || d; }
+  if (!first) return;
+  renderFiles();
+  openDoc(first.id);
+  persistDocs();
+}
+
+async function hostOpen() {
+  try { hostShow((await hostCall({ type: 'open' })).files); }
+  catch (err) { toast(`Couldn't open the file: ${err.message}`, 'error'); }
+}
+
+// save in place; untitled or pasted documents ask where to save first
+async function hostSave(doc, { quiet = false } = {}) {
+  try {
+    const r = doc.hostPath
+      ? await hostCall({ type: 'save', path: doc.hostPath, text: doc.text })
+      : await hostCall({ type: 'saveAs', name: mdName(doc), text: doc.text });
+    if (r.cancelled) return false;
+    const renamed = doc.name !== r.name;
+    Object.assign(doc, { hostPath: r.path, path: r.path, name: r.name, fileBase: r.base, lastModified: r.mtime, pasted: false });
+    setDirty(doc, false);
+    renderFiles();
+    updateLive();
+    persistDocs();
+    if (renamed && doc === current) renderCurrent({ keepScroll: true });
+    if (!quiet) toast('Saved.');
+    return true;
+  } catch (err) {
+    toast(`Couldn't save ${doc.name}: ${err.message}`, 'error');
+    return false;
+  }
+}
+
+async function hostReload(doc) {
+  try {
+    const f = await hostCall({ type: 'read', path: doc.hostPath });
+    doc.text = decode(b64bytes(f.data));
+    doc.lastModified = f.mtime;
+    setDirty(doc, false);
+    if (doc === current) { if (editing) { ta.value = doc.text; paintEditor(); } renderCurrent({ keepScroll: true }); }
+    persistDocs();
+    toast('Reloaded.');
+  } catch (err) { toast(`Couldn't reload: ${err.message}`, 'error'); }
+}
+
+// the file changed on disk (another program saved it)
+function hostChanged(m) {
+  const doc = docs.find(d => samePath(d.hostPath, m.path));
+  if (!doc || !S.watch) return;
+  const text = decode(b64bytes(m.data));
+  if (text === doc.text) return;
+  if (doc.dirty) return toast(`${doc.name} changed on disk. Your unsaved edits are kept.`);
+  doc.text = text;
+  doc.lastModified = m.mtime;
+  if (doc === current) { if (editing) { ta.value = text; paintEditor(); } renderCurrent({ keepScroll: true }); }
+  persistDocs();
+}
+
+// watch every file this window knows, and pick up changes made while it was closed
+async function hostWatchAll() {
+  for (const doc of docs.filter(d => d.hostPath)) {
+    try {
+      const f = await hostCall({ type: 'watch', path: doc.hostPath });
+      hostChanged(Object.assign({ path: doc.hostPath }, f));
+    } catch { /* moved or deleted: keep the saved copy */ }
+  }
+  updateLive();
+}
+
+if (HOST) {
+  HOST.addEventListener('message', e => {
+    const m = e.data || {};
+    if (m.id && hostWait.has(m.id)) {
+      const w = hostWait.get(m.id);
+      hostWait.delete(m.id);
+      return m.error ? w.reject(new Error(m.error)) : w.resolve(m);
+    }
+    if (m.type === 'changed') hostChanged(m);
+    if (m.type === 'show') hostShow(m.files);
+  });
+  // used by the window when it closes
+  window.smdHostDirty = () => {
+    if (editing && current) current.text = ta.value;
+    persistDocs();   // the window may close before the editor's 1-second save timer runs
+    return docs.filter(d => d.dirty).map(d => d.name);
+  };
+  window.smdHostSaveAll = async () => {
+    if (editing && current) current.text = ta.value;
+    let left = 0;
+    for (const d of docs.filter(x => x.dirty)) if (!(await hostSave(d, { quiet: true }))) left++;
+    HOST.postMessage({ type: 'savedAll', left });
+  };
+  setTimeout(hostWatchAll, 0);   // after boot() has loaded the documents
+}
+
 
 /* ---------------- start ---------------- */
 function boot() {
@@ -9946,7 +10085,7 @@ function boot() {
   const saved = S.remember ? store.get('docs', []) : [];
   if (Array.isArray(saved)) for (const d of saved) if (d && typeof d.text === 'string' && d.id) docs.push(Object.assign({ handle: null }, d));
   renderFiles();
-  root.classList.toggle('is-windows', /Windows/i.test(navigator.userAgent));
+  root.classList.toggle('is-windows', !HOST && /Windows/i.test(navigator.userAgent));
   const launched = readLaunchedFile();
   const active = launched || docs.find(d => d.id === store.get('active', null));
   if (active) openDoc(active.id); else showWelcome();

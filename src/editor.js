@@ -326,6 +326,7 @@ async function saveDoc() {
   const doc = current;
   if (!doc || doc.kind === 'html') return;
   if (editing) doc.text = ta.value;
+  if (HOST) return hostSave(doc);
   if (doc.handle && doc.handle.createWritable) {
     try {
       const f = await writeHandle(doc.handle, doc.text);
