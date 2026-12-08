@@ -1,53 +1,47 @@
-// Super Markdown for Windows: one portable exe.
+// Super Markdown for Windows: one portable exe that opens Markdown files, formatted.
 //
 //   SuperMarkdown.exe "notes.md"   open the file, formatted, in the default browser
 //   SuperMarkdown.exe              small window: open the app, open a file, set up double-click
-//   SuperMarkdown.exe --register / --unregister   set up / remove double-click, no window
 //
-// The exe carries the whole app (SuperMarkdown.html, gzipped) as a resource. To show a file it
-// writes a copy of the page with the file embedded to %LOCALAPPDATA%\SuperMarkdown\view and opens it.
-// Settings go to HKEY_CURRENT_USER only: no admin rights, no installer.
+// The exe carries the whole app (SuperMarkdown.html, as plain text) as a resource. To show a file
+// it writes a copy of the page with the file embedded to %LOCALAPPDATA%\SuperMarkdown\view and
+// opens that page.
+//
+// Kept deliberately plain so antivirus has nothing to misread (v1.3 was flagged as
+// Trojan:Win32/Wacatac.B!ml):
+//   - no registry code: Windows' own "Open with" window sets up double-click
+//   - no compressed payload: the page is stored as readable text
+//   - no rundll32, no P/Invoke, no other programs started except the page itself
 //
 // Built with the C# compiler that ships with Windows (.NET Framework 4.x): see scripts/build.py.
 // That compiler speaks C# 5, so no string interpolation or ?. here.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
-using System.IO.Compression;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
-using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Super Markdown")]
 [assembly: AssemblyProduct("Super Markdown")]
 [assembly: AssemblyDescription("Read Markdown files, formatted.")]
 [assembly: AssemblyCompany("weellio")]
+[assembly: AssemblyCopyright("MIT License. github.com/weellio/supermarkdown")]
 [assembly: AssemblyVersion("{{VERSION}}.0.0")]
 [assembly: AssemblyFileVersion("{{VERSION}}.0.0")]
 
 static class Program
 {
-    const string ProgId = "SuperMarkdown.md";
     const string Marker = "<script type=\"text/markdown\" id=\"sample-md\">";
-    static readonly string[] MdExts = { ".md", ".markdown", ".mdown", ".mkd", ".mkdn", ".mdwn", ".mdx" };
-    static readonly string[] VerbExts = { ".md", ".markdown", ".mdown", ".mkd", ".mkdn", ".mdwn", ".mdx", ".txt" };
     static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SuperMarkdown");
-
-    [DllImport("shell32.dll")]
-    static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
     [STAThread]
     static int Main(string[] args)
     {
         try
         {
-            if (args.Length > 0 && args[0] == "--register") { Register(); return 0; }
-            if (args.Length > 0 && args[0] == "--unregister") { Unregister(); return 0; }
             if (args.Length > 1 && args[0] == "--page") { Console.WriteLine(MakePage(args[1])); return 0; }   // tests: build the page, don't open it
             if (args.Length > 0) { Open(MakePage(args[0])); return 0; }
             Application.EnableVisualStyles();
@@ -69,13 +63,14 @@ static class Program
         }
     }
 
+    public static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
+
     // ---------- pages ----------
 
     static string LoadApp()
     {
-        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.html.gz"))
-        using (GZipStream gz = new GZipStream(s, CompressionMode.Decompress))
-        using (StreamReader r = new StreamReader(gz, new UTF8Encoding(false)))
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("SuperMarkdown.html"))
+        using (StreamReader r = new StreamReader(s, new UTF8Encoding(false)))
             return r.ReadToEnd();
     }
 
@@ -145,139 +140,15 @@ static class Program
         return p.StartsWith("//") ? "file:" + p : "file:///" + p;   // \\server\share or C:\
     }
 
-    // ---------- double-click setup (HKEY_CURRENT_USER only) ----------
+    // ---------- double-click setup: Windows' own "Open with" window does it ----------
 
-    static RegistryKey Key(string path) { return Registry.CurrentUser.CreateSubKey(path); }
-
-    static void Set(string path, string name, object value)
-    {
-        using (RegistryKey k = Key(path)) k.SetValue(name, value);
-    }
-
-    static string UserChoice(string ext)
-    {
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\" + ext + @"\UserChoice"))
-            return k == null ? null : k.GetValue("ProgId") as string;
-    }
-
-    // returns the extensions another app is already chosen for (only the user can change those)
-    public static List<string> Register()
-    {
-        string exe = Assembly.GetExecutingAssembly().Location;
-        string cmd = "\"" + exe + "\" \"%1\"";
-        string icon = "\"" + exe + "\",0";
-        const string C = @"Software\Classes\";
-
-        Set(C + ProgId, "", "Markdown document");
-        Set(C + ProgId, "FriendlyTypeName", "Markdown document");
-        Set(C + ProgId + @"\DefaultIcon", "", icon);
-        Set(C + ProgId + @"\Application", "ApplicationName", "Super Markdown");
-        Set(C + ProgId + @"\Application", "ApplicationIcon", icon);
-        Set(C + ProgId + @"\Application", "ApplicationDescription", "Read Markdown files, formatted.");
-        Set(C + ProgId + @"\shell\open", "FriendlyAppName", "Super Markdown");
-        Set(C + ProgId + @"\shell\open\command", "", cmd);
-
-        // what Windows itself writes when someone browses to the exe in "Open with"
-        string app = C + @"Applications\" + Path.GetFileName(exe);
-        Set(app, "FriendlyAppName", "Super Markdown");
-        Set(app + @"\shell\open\command", "", cmd);
-        foreach (string ext in VerbExts) Set(app + @"\SupportedTypes", ext, "");
-
-        List<string> elsewhere = new List<string>();
-        foreach (string ext in MdExts)
-        {
-            Set(C + ext + @"\OpenWithProgids", ProgId, "");
-            string uc = UserChoice(ext);
-            if (uc != null && uc != ProgId) { elsewhere.Add(ext); continue; }
-            if (uc != null) continue;
-            using (RegistryKey k = Key(C + ext))
-            {
-                string prev = k.GetValue("") as string ?? "";
-                if (prev != ProgId)
-                {
-                    Set(@"Software\SuperMarkdown\PreviousDefaults", ext, prev);
-                    k.SetValue("", ProgId);
-                }
-            }
-        }
-
-        foreach (string ext in VerbExts)
-        {
-            string verb = C + @"SystemFileAssociations\" + ext + @"\shell\SuperMarkdown";
-            Set(verb, "", "Open with Super Markdown");
-            Set(verb, "Icon", icon);
-            Set(verb + @"\command", "", cmd);
-        }
-
-        Set(@"Software\SuperMarkdown\Capabilities", "ApplicationName", "Super Markdown");
-        Set(@"Software\SuperMarkdown\Capabilities", "ApplicationDescription", "Read Markdown files, formatted.");
-        Set(@"Software\SuperMarkdown\Capabilities", "ApplicationIcon", icon);
-        foreach (string ext in MdExts) Set(@"Software\SuperMarkdown\Capabilities\FileAssociations", ext, ProgId);
-        Set(@"Software\RegisteredApplications", "Super Markdown", @"Software\SuperMarkdown\Capabilities");
-        Set(@"Software\SuperMarkdown", "Exe", exe);
-
-        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);   // file types changed
-        return elsewhere;
-    }
-
-    public static void Unregister()
-    {
-        const string C = @"Software\Classes\";
-        RegistryKey cu = Registry.CurrentUser;
-        Dictionary<string, string> prev = new Dictionary<string, string>();
-        using (RegistryKey p = cu.OpenSubKey(@"Software\SuperMarkdown\PreviousDefaults"))
-            if (p != null) foreach (string n in p.GetValueNames()) prev[n] = p.GetValue(n) as string ?? "";
-
-        foreach (string ext in MdExts)
-        {
-            using (RegistryKey o = cu.OpenSubKey(C + ext + @"\OpenWithProgids", true))
-                if (o != null) o.DeleteValue(ProgId, false);
-            using (RegistryKey k = cu.OpenSubKey(C + ext, true))
-            {
-                if (k != null && (k.GetValue("") as string) == ProgId)
-                {
-                    string old;
-                    if (prev.TryGetValue(ext, out old) && old != "") k.SetValue("", old);
-                    else k.DeleteValue("", false);
-                }
-            }
-            DeleteIfEmpty(C + ext + @"\OpenWithProgids");
-            DeleteIfEmpty(C + ext);
-            // a remembered "Always use this app" choice is left alone: Windows asks again by itself
-        }
-        foreach (string ext in VerbExts) cu.DeleteSubKeyTree(C + @"SystemFileAssociations\" + ext + @"\shell\SuperMarkdown", false);
-        cu.DeleteSubKeyTree(C + ProgId, false);
-        cu.DeleteSubKeyTree(C + @"Applications\" + Path.GetFileName(Assembly.GetExecutingAssembly().Location), false);
-        using (RegistryKey r = cu.OpenSubKey(@"Software\RegisteredApplications", true))
-            if (r != null) r.DeleteValue("Super Markdown", false);
-        cu.DeleteSubKeyTree(@"Software\SuperMarkdown", false);
-        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
-    }
-
-    static void DeleteIfEmpty(string path)
-    {
-        bool empty;
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(path))
-        {
-            if (k == null) return;
-            empty = k.ValueCount == 0 && k.SubKeyCount == 0;
-        }
-        if (empty) Registry.CurrentUser.DeleteSubKey(path, false);
-    }
-
-    public static bool IsRegisteredHere()
-    {
-        using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\SuperMarkdown"))
-            return k != null && string.Equals(k.GetValue("Exe") as string, Assembly.GetExecutingAssembly().Location, StringComparison.OrdinalIgnoreCase);
-    }
-
-    // Windows' own "How do you want to open this file?" window, so the user can tick "Always"
-    public static void AskWindows()
+    // Writes Welcome.md and shows it selected in File Explorer, ready to right-click.
+    public static void ShowWelcomeFile()
     {
         string sample = Path.Combine(DataDir, "Welcome.md");
         Write(sample, "# Super Markdown is set up\n\nMarkdown files now open here, formatted.\n\n" +
-            "> [!TIP]\n> Right-click any Markdown file and choose **Open with Super Markdown**.\n");
-        Process.Start(Path.Combine(Environment.SystemDirectory, "rundll32.exe"), "shell32.dll,OpenAs_RunDLL " + sample);
+            "> [!TIP]\n> To change it back, right-click a Markdown file, choose **Open with**, and pick another app.\n");
+        Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + sample + "\"") { UseShellExecute = true });
     }
 }
 
@@ -288,13 +159,13 @@ class MainWindow : Form
     public MainWindow()
     {
         Text = "Super Markdown";
-        Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+        Icon = Icon.ExtractAssociatedIcon(Program.ExePath);
         Font = new Font("Segoe UI", 10f);
         AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(440, 360);
+        ClientSize = new Size(440, 252);   // grows when there is a message
         BackColor = Color.White;
 
         Label title = new Label { Text = "Super Markdown", Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(24, 18) };
@@ -313,15 +184,11 @@ class MainWindow : Form
         Button setup = MakeButton("Make .md files open here", 188, false);
         setup.Click += delegate { Run(SetUp); };
 
-        LinkLabel undo = new LinkLabel { Text = "Undo the set-up", AutoSize = true, Location = new Point(26, 324), LinkColor = Color.DimGray };
-        undo.LinkClicked += delegate { Run(delegate { Program.Unregister(); status.Text = "Done. Markdown files open the way they did before."; }); };
-
-        status.Location = new Point(26, 236);
-        status.Size = new Size(392, 84);
+        status.Location = new Point(26, 238);
+        status.Size = new Size(392, 150);
         status.ForeColor = Color.FromArgb(40, 40, 40);
-        if (Program.IsRegisteredHere()) status.Text = "Set up on this computer. Double-click a .md file to open it here.";
 
-        Controls.AddRange(new Control[] { title, sub, open, file, setup, status, undo });
+        Controls.AddRange(new Control[] { title, sub, open, file, setup, status });
         AcceptButton = open;
     }
 
@@ -336,20 +203,26 @@ class MainWindow : Form
 
     void SetUp()
     {
-        List<string> elsewhere = Program.Register();
-        if (elsewhere.Count == 0)
-        {
-            status.Text = "Done. Double-click any .md file to open it here.\nIf you move SuperMarkdown.exe, click this button again.";
-            return;
-        }
-        status.Text = string.Join(", ", elsewhere.ToArray()) + " files open with another app right now.\n" +
-            "In the window that opens: pick Super Markdown, tick \"Always use this app\", click OK.";
-        Program.AskWindows();
+        Clipboard.SetText(Program.ExePath);
+        Say(
+            "A folder opens with Welcome.md selected.\n" +
+            "1. Right-click it: Open with, then Choose another app.\n" +
+            "2. Tick \"Always use this app to open .md files\".\n" +
+            "3. More apps, then \"Look for another app on this PC\".\n" +
+            "4. Press Ctrl+V, then Enter. (This app's path is copied.)\n" +
+            "If you move SuperMarkdown.exe, do this again.");
+        Program.ShowWelcomeFile();
     }
 
     void Run(MethodInvoker action)
     {
         try { action(); }
-        catch (Exception ex) { status.Text = "That did not work: " + ex.Message; }
+        catch (Exception ex) { Say("That did not work: " + ex.Message); }
+    }
+
+    void Say(string text)
+    {
+        status.Text = text;
+        ClientSize = new Size(440, 400);
     }
 }

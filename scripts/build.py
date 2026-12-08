@@ -9,7 +9,6 @@ Writes:
 Vendor libraries come from vendor-src/node_modules (run `npm install` in vendor-src first).
 """
 import base64
-import gzip
 import json
 import os
 import subprocess
@@ -21,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 NM = ROOT / "vendor-src" / "node_modules"
-VERSION = "1.3"
+VERSION = "1.4"
 SENTINEL = ""
 
 VENDOR = [
@@ -177,13 +176,15 @@ def build_exe():
         return
     win, dist = ROOT / "windows", ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    (dist / "app.html.gz").write_bytes(gzip.compress((ROOT / "SuperMarkdown.html").read_bytes(), 9))
+    # the page goes in as plain text: a compressed blob that gets unpacked and opened looks like
+    # malware to antivirus (v1.3, gzipped, was flagged Trojan:Win32/Wacatac.B!ml)
+    (dist / "app.html.gz").unlink(missing_ok=True)
     src = dist / "SuperMarkdown.cs"
     src.write_text(read(win / "SuperMarkdown.cs").replace("{{VERSION}}", VERSION), encoding="utf-8")
     out = dist / "SuperMarkdown.exe"
     cmd = [str(CSC), "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu",
            f"/out:{out}", f"/win32icon:{win / 'supermarkdown.ico'}", f"/win32manifest:{win / 'app.manifest'}",
-           f"/resource:{dist / 'app.html.gz'},app.html.gz",
+           f"/resource:{ROOT / 'SuperMarkdown.html'},SuperMarkdown.html",
            "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", str(src)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:

@@ -1,7 +1,8 @@
 """Test dist/SuperMarkdown.exe as a portable file.
 
-    python scripts/test_exe.py              pages + Defender scan
-    python scripts/test_exe.py --registry   also set up and undo double-click (HKCU), then put back what was there
+    python scripts/test_exe.py     pages, Defender scan, and nothing antivirus misreads
+
+For Defender's download and launch checks, see scripts/defender_download.ps1 and defender_launch.ps1.
 
 Makes its own test files. Exits non-zero on the first failed check.
 """
@@ -10,7 +11,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import winreg
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -52,6 +52,13 @@ if mp.exists():
     r = subprocess.run([str(mp), "-Scan", "-ScanType", "3", "-File", str(EXE), "-DisableRemediation"], capture_output=True, text=True, timeout=300)
     check("Defender finds no threats", "found no threats" in r.stdout, r.stdout[-200:])
 
+# v1.3 was flagged Trojan:Win32/Wacatac.B!ml. Keep out what made it look like malware.
+data = EXE.read_bytes()
+for bad in ["rundll32", "OpenAs_RunDLL", "Software\Classes", "shell\open\command", "RegistryKey", "GZipStream", "DllImport", "SHChangeNotify"]:
+    found = bad.encode("ascii") in data or bad.encode("utf-16-le") in data
+    check(f"exe does not contain {bad}", not found)
+check("page is stored as plain text", "id=\"sample-md\"".encode("ascii") in data)
+
 print("pages")
 pages = {}
 for name in ["My notes [v2] & more.md", "old.markdown"]:
@@ -76,54 +83,6 @@ with sync_playwright() as p:
     check("Windows-1252 file decodes", page.text_content("#doc h1") == "Café" and "résumé" in page.text_content("#doc"))
     check("no page errors", not errs, errs[:2])
     b.close()
-
-if "--registry" in sys.argv:
-    print("double-click setup")
-    HK = winreg.HKEY_CURRENT_USER
-    EXTS = [".md", ".markdown", ".mdown", ".mkd", ".mkdn", ".mdwn", ".mdx", ".txt"]
-
-    def default(path):
-        try:
-            with winreg.OpenKey(HK, path) as k:
-                return winreg.QueryValueEx(k, "")[0]
-        except OSError:
-            return None
-
-    def names(path):
-        try:
-            with winreg.OpenKey(HK, path) as k:
-                return sorted(winreg.EnumValue(k, i)[0] for i in range(winreg.QueryInfoKey(k)[1]))
-        except OSError:
-            return None
-
-    def snapshot():
-        s = {e: (default(rf"Software\Classes\{e}"), names(rf"Software\Classes\{e}\OpenWithProgids"),
-                 default(rf"Software\Classes\SystemFileAssociations\{e}\shell\SuperMarkdown\command")) for e in EXTS}
-        s["progid"] = default(r"Software\Classes\SuperMarkdown.md\shell\open\command")
-        s["regapps"] = names(r"Software\RegisteredApplications")
-        return s
-
-    before = snapshot()
-    cmd = f'"{EXE}" "%1"'
-    code, _, err = run("--register")
-    check("register", code == 0, err)
-    check(".md lists Super Markdown under Open with", "SuperMarkdown.md" in (names(r"Software\Classes\.md\OpenWithProgids") or []))
-    check("double-click runs this exe", default(r"Software\Classes\SuperMarkdown.md\shell\open\command") == cmd)
-    check("right-click verb runs this exe", default(r"Software\Classes\SystemFileAssociations\.md\shell\SuperMarkdown\command") == cmd)
-    check("'Look for another app' entry", default(r"Software\Classes\Applications\SuperMarkdown.exe\shell\open\command") == cmd)
-    code, _, err = run("--unregister")
-    after = snapshot()
-    check("undo leaves nothing behind", code == 0 and "SuperMarkdown" not in str(after) and
-          default(r"Software\Classes\Applications\SuperMarkdown.exe\shell\open\command") is None, str(after)[:300])
-    # put back a PowerShell install that was there before the test
-    if before["progid"]:
-        z = ROOT / "dist" / "SuperMarkdown-Windows.zip"
-        unz = work / "zip"
-        subprocess.run(["powershell.exe", "-NoProfile", "-Command", f"Expand-Archive -LiteralPath '{z}' -DestinationPath '{unz}'"], check=True)
-        subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(unz / "SuperMarkdown-Windows" / "files" / "install.ps1"), "-Quiet"], capture_output=True, timeout=120)
-    check("file types back exactly as before", snapshot() == before,
-          {k: (before[k], snapshot()[k]) for k in before if before[k] != snapshot()[k]})
 
 shutil.rmtree(work, ignore_errors=True)
 print("\nALL PASSED" if not failures else f"\n{len(failures)} FAILED: {failures}")
