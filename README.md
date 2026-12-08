@@ -48,14 +48,16 @@ Press `E`, or click the pencil. The Markdown opens on the left. The formatted pa
 ### Portable app (best for locked-down PCs)
 
 1. Download [SuperMarkdown.exe](https://github.com/weellio/supermarkdown/releases/latest/download/SuperMarkdown.exe). Put it in a folder you keep, such as Documents.
-2. Right-click any `.md` file → **Open with** → **Choose another app**.
-3. Tick **Always use this app to open .md files**.
-4. Click **More apps** → **Look for another app on this PC**, and pick `SuperMarkdown.exe`.
+2. Right-click the exe → **Properties**. Tick **Unblock** at the bottom, then click **OK**.
+3. Right-click any `.md` file → **Open with** → **Choose another app**.
+4. Tick **Always use this app to open .md files**.
+5. Click **More apps** → **Look for another app on this PC**, and pick `SuperMarkdown.exe`.
 
 No install and no admin rights. The exe changes no settings itself: Windows' own **Open with** window does the set-up.
 
-- Double-click the exe for a small window. **Make .md files open here** copies the exe's path and shows a sample file to right-click, so in step 4 you just press `Ctrl+V` and `Enter`.
-- If Windows warns "Windows protected your PC", click **More info** → **Run anyway**. The exe is not code-signed.
+- Double-click the exe for a small window. **Make .md files open here** copies the exe's path and shows a sample file to right-click, so in step 5 you just press `Ctrl+V` and `Enter`.
+- Step 2 tells Windows you trust the download. Skip it, and Windows may warn "Windows protected your PC" each time: click **More info** → **Run anyway**. The exe is not code-signed.
+- No **Unblock** box? The file is already unblocked, or your PC's policy hides it. Use **Run anyway** instead.
 - If you move the exe, do the steps again.
 - To stop, pick another app the same way.
 - If IT blocks unknown programs, the exe cannot run. `SuperMarkdown.html` still works: drag files onto it.
@@ -64,8 +66,9 @@ Version 1.3 of the exe was flagged by Microsoft Defender as `Trojan:Win32/Wacata
 
 ### Installer (PowerShell)
 
-1. Download [SuperMarkdown-Windows.zip](https://github.com/weellio/supermarkdown/releases/latest/download/SuperMarkdown-Windows.zip) and unzip it.
-2. Double-click **Install Super Markdown.cmd**.
+1. Download [SuperMarkdown-Windows.zip](https://github.com/weellio/supermarkdown/releases/latest/download/SuperMarkdown-Windows.zip).
+2. Right-click the zip → **Properties**. Tick **Unblock**, then click **OK**. Do this before you unzip, so the files inside are unblocked too.
+3. Unzip it, then double-click **Install Super Markdown.cmd**.
 
 It adds a Start menu entry and a Settings → Apps entry. Remove it there, or with **Uninstall Super Markdown.cmd**.
 
